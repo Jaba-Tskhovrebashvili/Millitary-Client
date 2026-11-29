@@ -114,3 +114,34 @@ export interface MessageResponse {
   success: boolean;
   message: string;
 }
+
+export interface LeaveStatus {
+  id: number;
+  name: string;
+}
+
+export interface LeaveRequests {
+  id?: number;
+  personnelId: number;
+  startDate: string;
+  endDate: string;
+  reason: string;
+  statusId: number;
+  status?: LeaveStatus;   
+  requestDate: string;
+}
+
+export interface LeaveRequestsPayload {
+  id?: number;
+  PersonnelId: number;
+  StartDate: string;
+  EndDate: string;
+  Reason: string;
+  StatusId: number;
+  RequestDate: string;
+}
+
+export interface LeaveRequestResponse {
+  success: boolean;
+  leaveRequests: LeaveRequests[];
+}

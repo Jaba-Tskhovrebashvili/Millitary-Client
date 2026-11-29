@@ -24,6 +24,7 @@ export class PersonnelDetailPage implements OnInit {
 
   protected readonly showAssignmentForm = signal(false);
   protected readonly showCourseForm = signal(false);
+  protected readonly showLeaveForm = signal(false);
   protected readonly confirmDeactivate = signal(false);
 
   protected readonly unitText = signal('');
@@ -43,6 +44,15 @@ export class PersonnelDetailPage implements OnInit {
   protected readonly courseForm = this.fb.group({
     courseId: new FormControl<number | null>(null, Validators.required),
     enrollmentDate: [today(), Validators.required],
+    completionDate: [today()],
+  });
+
+  protected readonly leavesForm = this.fb.group({
+    StartDate: [today(), Validators.required],
+    EndDate: [today(), Validators.required],
+    Reason: ['', Validators.required],
+    StatusId: new FormControl<number | null>(null, Validators.required),
+    RequestDate: [today(), Validators.required]
   });
 
   ngOnInit(): void {
@@ -129,18 +139,42 @@ export class PersonnelDetailPage implements OnInit {
     this.showCourseForm.set(true);
   }
 
+  protected openLeaveForm(): void {
+    this.page.prepareLeaveForm();
+    this.showLeaveForm.set(true);
+  }
+
   protected submitCourse(): void {
     this.courseForm.markAllAsTouched();
 
-    const { courseId, enrollmentDate } = this.courseForm.getRawValue();
+    const { courseId, enrollmentDate, completionDate } = this.courseForm.getRawValue();
     if (courseId === null || !enrollmentDate) {
       return;
     }
-
+    if (enrollmentDate > completionDate) {
+      return;
+    }
     this.page.addCourse(
-      { courseId, enrollmentDate, completionDate: null, result: CourseResult.NotCompleted },
+      { courseId, enrollmentDate, completionDate, result: CourseResult.NotCompleted },
       () => this.showCourseForm.set(false),
     );
+  }
+
+  protected submitLeaveRequest(): void {
+    this.leavesForm.markAllAsTouched();
+
+    const { StartDate, EndDate, Reason, StatusId, RequestDate } = this.leavesForm.getRawValue();
+    if (StatusId === null || !StartDate || !EndDate || !RequestDate || Reason === '') {
+      return;
+    }
+    if (StartDate > EndDate) {
+      return;
+    }
+
+    this.page.addLeavesReq({ StartDate, EndDate, Reason, StatusId, RequestDate, PersonnelId: this.page.personnelId },
+      () => this.showLeaveForm.set(false)
+    )
+
   }
 
   protected changeResult(course: PersonnelCourse, value: string): void {

@@ -15,6 +15,10 @@ import {
   PersonnelProfile,
   PersonnelProfileResponse,
   UnitsPage,
+  LeaveStatus,
+  LeaveRequests,
+  LeaveRequestsPayload,
+  LeaveRequestResponse
 } from './personnel-detail.models';
 
 @Injectable()
@@ -53,6 +57,20 @@ export class PersonnelDetailApi {
       .pipe(map(response => response.personnelCourses));
   }
 
+  getLeaveRequests(personnelId: number): Observable<LeaveRequestResponse> {
+    const params = new HttpParams().set('id', personnelId);
+    return this.http
+      .get<LeaveRequestResponse>(`${this.api}/leave/id:int`, { params })
+      .pipe(map(response => response));
+  }
+
+  addLeavesReq(body: LeaveRequestsPayload): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(`${this.api}/leave`, body);
+  }
+  updateLeaveReq(id: number, body: LeaveRequestsPayload): Observable<MessageResponse> {
+    return this.http.put<MessageResponse>(`${this.api}/leave/${id}`, body);
+  }
+
   addCourse(body: PersonnelCoursePayload): Observable<MessageResponse> {
     return this.http.post<MessageResponse>(`${this.api}/personnel/courses`, body);
   }
@@ -82,5 +100,11 @@ export class PersonnelDetailApi {
     return this.http
       .get<{ courses?: Option[]; ranks?: Option[] }>(`${this.api}/courses`)
       .pipe(map(response => response.courses ?? response.ranks ?? []));
+  }
+
+  getLeavetStatus(): Observable<LeaveStatus[]> {
+    return this.http
+      .get<{ leaveStatus?: LeaveStatus[] }>(`${this.api}/leave-status`)
+      .pipe(map(response => response.leaveStatus ?? []));
   }
 }

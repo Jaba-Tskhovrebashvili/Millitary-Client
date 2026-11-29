@@ -12,21 +12,24 @@ import {
   PersonnelCourse,
   PersonnelCoursePayload,
   PersonnelProfile,
+  LeaveStatus,
+  LeaveRequests,
+  LeaveRequestsPayload
 } from './personnel-detail.models';
 
-export type DetailTab = 'assignments' | 'courses';
+export type DetailTab = 'assignments' | 'courses' | 'leaves';
 
 @Injectable()
 export class PersonnelDetailService {
   private readonly api = inject(PersonnelDetailApi);
   private readonly router = inject(Router);
-  private personnelId = 0;
+  public personnelId = 0;
 
   readonly profile = signal<PersonnelProfile | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
-  readonly tab = signal<DetailTab>('assignments');
+  readonly tab = signal<DetailTab>((localStorage.getItem('tab') as DetailTab) ?? 'assignments');
 
   readonly assignments = signal<Assignment[]>([]);
   readonly assignmentsLoading = signal(false);
@@ -40,6 +43,10 @@ export class PersonnelDetailService {
 
   readonly positionOptions = signal<Option[]>([]);
   readonly courseOptions = signal<Option[]>([]);
+
+  readonly leaveRequests = signal<LeaveRequests[]>([]);
+  readonly leaveStatusOption = signal<LeaveStatus[]>([]);
+  readonly LeavesLoading = signal(false);
 
   readonly unitOptions = signal<Option[]>([]);
   readonly unitsLoading = signal(false);
@@ -67,10 +74,13 @@ export class PersonnelDetailService {
       });
     this.loadAssignments();
     this.loadCourses();
+    this.loadLeaveRequests();
+    this.prepareLeaveForm();
   }
 
   selectTab(tab: DetailTab): void {
     this.tab.set(tab);
+    localStorage.setItem('tab', tab)
     this.actionError.set(null);
   }
 
@@ -157,6 +167,16 @@ export class PersonnelDetailService {
       });
   }
 
+  loadLeaveRequests(): void {
+    this.LeavesLoading.set(true)
+    this.api.getLeaveRequests(this.personnelId)
+      .pipe(finalize(() => this.LeavesLoading.set(false)))
+      .subscribe({
+        next: list => this.leaveRequests.set(list.leaveRequests),
+        error: err => this.actionError.set(apiErrorMessage(err)),
+      })
+  }
+
   prepareCourseForm(): void {
     this.actionError.set(null);
     if (this.courseOptions().length === 0) {
@@ -167,6 +187,16 @@ export class PersonnelDetailService {
     }
   }
 
+  prepareLeaveForm(): void {
+    this.actionError.set(null);
+    if (this.leaveStatusOption().length === 0) {
+      this.api.getLeavetStatus().subscribe({
+        next: leaveStatus => this.leaveStatusOption.set(leaveStatus),
+        error: err => this.actionError.set(apiErrorMessage(err)),
+      })
+    }
+  }
+
   addCourse(form: Omit<PersonnelCoursePayload, 'personnelId'>, onSaved: () => void): void {
     this.save(this.api.addCourse({ ...form, personnelId: this.personnelId }), () => {
       onSaved();
@@ -174,11 +204,52 @@ export class PersonnelDetailService {
     });
   }
 
+  addLeavesReq(body: LeaveRequestsPayload, onSaved: () => void): void {
+    this.save(this.api.addLeavesReq(body), () => {
+      onSaved();
+      this.loadLeaveRequests();
+    });
+  }
+
+  changeStatus(leave: LeaveRequests, statusId: number): void {
+    if (!leave.id || statusId === leave.statusId) return;
+
+    this.saving.set(true);
+
+    if (!leave.id || statusId === leave.statusId) return;
+
+    const body: LeaveRequestsPayload = {
+      PersonnelId: leave.personnelId,
+      StartDate: leave.startDate,
+      EndDate: leave.endDate,
+      Reason: leave.reason,
+      StatusId: statusId,
+      RequestDate: leave.requestDate
+    };
+
+    this.saving.set(true);
+
+    this.api.updateLeaveReq(leave.id, body).subscribe({
+      next: () => {
+        const status = this.leaveStatusOption().find(s => s.id === statusId);
+        this.leaveRequests.update(list =>
+          list.map(l => l.id === leave.id ? { ...l, statusId, status } : l)
+        );
+        this.saving.set(false);
+      },
+      error: err => {
+        this.saving.set(false);
+        this.leaveRequests.update(list => [...list]); // reset the select
+        alert(err.error?.message ?? 'სტატუსის შეცვლა ვერ მოხერხდა');
+      }
+    });
+  }
+
   setCourseResult(course: PersonnelCourse, result: CourseResult): void {
     const completionDate = result === CourseResult.NotCompleted ? null : (course.completionDate ?? today());
 
     this.save(
-      this.api.updateCourse(course.id,{
+      this.api.updateCourse(course.id, {
         id: course.id,
         personnelId: course.personnelId,
         courseId: course.courseId,
